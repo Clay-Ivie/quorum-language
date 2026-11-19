@@ -6,7 +6,8 @@ use Libraries.Interface.Behaviors.Behavior
 
 /*
     This behavior is used by the selection system in the scene editor to delete an item in a scene. 
-    This behavior specifically deletes the selected item that is shown by the selection highlight. 
+    This behavior deletes the selected item that is shown by the selection highlight, or every
+    selected item if more than one is selected. 
     It will remove the item from the scene and the highlight associated with that item will be 
     removed as well.
 */
@@ -14,7 +15,7 @@ class SelectionDeleteBehavior is Behavior
     action Run(BehaviorEvent event)
         if event:GetItem() is SelectionHighlight
             SelectionHighlight highlight = cast(SelectionHighlight, event:GetItem())
-            highlight:GetSceneEditor():Delete(highlight)
+            highlight:GetSceneEditor():DeleteSelectedItems(highlight)
         end
     end
 end

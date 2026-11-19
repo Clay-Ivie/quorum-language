@@ -1891,6 +1891,7 @@ action Update(number seconds)
             // Refresh filter highlight focus order and descriptions.
             SetFilterHighlightData()
         end
+        RemoveFromFilteredItems(highlight:GetItem())
 
         if nextFocus not= undefined
             nextFocus:Focus()
@@ -1903,6 +1904,72 @@ action Update(number seconds)
         SceneEditorChangeEvent event
         event:Set(me, highlight:GetItem(), undefined, resultLayer, event:REMOVED)
         NotifySceneEditorChangeListeners(event)
+    end
+
+    /*
+    This action deletes every selected item when more than one item is selected and the given
+    highlight is one of them. Otherwise only the item shown by the given highlight is deleted, as
+    Delete(SelectionHighlight) does. All of the items are recorded as one edit, so one undo brings
+    them all back. Afterward the cursor is placed where the focused item was and gets focus, and
+    the number of deleted items is announced. It is used by the Delete key.
+    */
+    action DeleteSelectedItems(SelectionHighlight highlight)
+        if filterHighlights:GetSize() <= 1 or filterHighlights:GetFirstLocation(highlight) < 0
+            Delete(highlight)
+            return now
+        end
+
+        Array<Item> items
+        integer counter = 0
+        repeat while counter < filterHighlights:GetSize()
+            items:Add(filterHighlights:Get(counter):GetItem())
+            counter = counter + 1
+        end
+
+        EditorLayer resultLayer = GetSelectedLayer()
+        SetCursorToItem(highlight)
+
+        // Each Delete(Item) would add its own edit, so edits are paused and one edit is added for
+        // the whole group instead.
+        boolean allow = editManager:IsAcceptingEdits()
+        editManager:AcceptEdits(false)
+        counter = 0
+        repeat while counter < items:GetSize()
+            Delete(items:Get(counter))
+            counter = counter + 1
+        end
+        editManager:AcceptEdits(allow)
+
+        SceneEditorDeleteEdit edit
+        edit:Create(me, resultLayer, items)
+        editManager:Add(edit)
+
+        // The deleted items are dropped from the selection, and focus moves to the cursor.
+        EmptyFilteredItems(true)
+        AnnounceAfterFocus("Deleted " + items:GetSize() + " items")
+    end
+
+    /*
+    This action removes a deleted item from the list of selected items, so a later change to the
+    selection, such as Shift+Enter, does not bring it back. A new array is made rather than
+    removing from the old one, because the old one may belong to the caller of SetFilteredItems,
+    such as the scene tree, which reuses its array.
+    */
+    private action RemoveFromFilteredItems(Item item)
+        if filteredItems = undefined
+            return now
+        end
+
+        Array<Item> remaining
+        integer counter = 0
+        repeat while counter < filteredItems:GetSize()
+            Item current = filteredItems:Get(counter)
+            if current not= item
+                remaining:Add(current)
+            end
+            counter = counter + 1
+        end
+        filteredItems = remaining
     end
 
     /*
@@ -1951,6 +2018,7 @@ action Update(number seconds)
 
             index = index + 1
         end
+        RemoveFromFilteredItems(item)
 
         SceneEditorDeleteEdit edit
         edit:Create(me, resultLayer, item)
