@@ -1808,23 +1808,65 @@ action Update(number seconds)
     are kept whole. The number is the first one not already used by an item in the layer.
     */
     private action GetCopyName(EditorLayer layer, text originalName) returns text
-        text baseName = originalName
-        Array<text> words = originalName:Split(" ")
-        if words:GetSize() > 2
-            text lastWord = words:Get(words:GetSize() - 1)
-            if words:Get(words:GetSize() - 2) = "Copy" and IsWholeNumber(lastWord)
-                text strippedName = originalName:GetSubtext(0, originalName:GetSize() - lastWord:GetSize() - 6)
-                if strippedName:IsEmpty() = false
-                    baseName = strippedName
-                end
-            end
-        end
+        text baseName = RemoveCopySuffix(originalName)
 
         integer copyNumber = 1
         repeat while NameExistsInLayer(layer, baseName + " Copy " + copyNumber)
             copyNumber = copyNumber + 1
         end
         return baseName + " Copy " + copyNumber
+    end
+
+    /*
+    This action removes a trailing " Copy N" suffix, where N is a whole number, from a name. Other
+    names, including one that would be left empty, are returned unchanged.
+    */
+    private action RemoveCopySuffix(text name) returns text
+        Array<text> words = name:Split(" ")
+        if words:GetSize() > 2
+            text lastWord = words:Get(words:GetSize() - 1)
+            if words:Get(words:GetSize() - 2) = "Copy" and IsWholeNumber(lastWord)
+                text strippedName = name:GetSubtext(0, name:GetSize() - lastWord:GetSize() - 6)
+                if strippedName:IsEmpty() = false
+                    return strippedName
+                end
+            end
+        end
+        return name
+    end
+
+    /*
+    This action returns the name an object should have after its color changes. Any " Copy N" suffix
+    and any color name at the start are removed, and the new color's name is put at the start, so
+    "Yellow Coin Copy 1" turned red becomes "Red Coin". If another item in the layer already has that
+    name, " Copy N" is added with the first unused number, as in "Red Coin Copy 1".
+    */
+    private action GetColoredName(EditorModel item, Color color) returns text
+        text name = item:GetName()
+        if name = undefined
+            name = ""
+        end
+
+        text baseName = colorNames:RemoveColorPrefix(RemoveCopySuffix(name))
+        text colorName = colorNames:GetName(color)
+        text coloredName = colorName
+        if baseName:IsEmpty() = false and baseName not= colorName
+            coloredName = colorName + " " + baseName
+        end
+
+        if item:GetLayer() is EditorLayer3D = false
+            return coloredName
+        end
+        EditorLayer3D layer = cast(EditorLayer3D, item:GetLayer())
+        if NameExistsInLayer(layer, coloredName, item) = false
+            return coloredName
+        end
+
+        integer copyNumber = 1
+        repeat while NameExistsInLayer(layer, coloredName + " Copy " + copyNumber, item)
+            copyNumber = copyNumber + 1
+        end
+        return coloredName + " Copy " + copyNumber
     end
 
     /*
@@ -1990,8 +2032,8 @@ action Update(number seconds)
     This action pastes the last copied items into the selected 3D layer. The pasted items are
     placed at the selected item, or at the cursor if no item is selected. When several items are
     pasted, the center of the group is placed there and the items keep their positions relative
-    to each other. The selection and focus stay on whatever was selected before pasting. The
-    pasted items are recorded as a single insert edit so one undo removes all of them.
+    to each other. The pasted items are then selected, as Duplicate does. The pasted items are
+    recorded as a single insert edit so one undo removes all of them.
     Nothing happens if no items have been copied or the selected layer is not 3D.
     */
     action PasteCopiedItem
@@ -2060,12 +2102,14 @@ action Update(number seconds)
         edit:Create(me, layer, pasted)
         editManager:Add(edit)
 
-        // The selection and focus are left alone, so the announcement comes from the item that has focus.
         if pasted:GetSize() = 1
-            AnnounceToFocusedItem("Pasted " + pasted:Get(0):GetName())
+            NotifyAccessibility(pasted:Get(0), "Pasted " + pasted:Get(0):GetName())
         else
-            AnnounceToFocusedItem("Pasted " + pasted:GetSize() + " items")
+            NotifyAccessibility(pasted:Get(0), "Pasted " + pasted:GetSize() + " items")
         end
+
+        // As with Duplicate, the pasted items are selected so they can be moved or edited right away.
+        SetFilteredItems(pasted, true)
     end
 
     /*
@@ -3147,11 +3191,53 @@ action Update(number seconds)
     /*
         Records a color change that has already been made, so it can be undone and redone. The
         Object Properties dialog uses this after a color is typed into its fields.
+
+        The object is also renamed to start with its new color, as described in GetColoredName. A
+        change that keeps the same color name, such as a slightly different red on "Red Coin Copy 2",
+        leaves the name alone. Undoing the change restores the old name.
     */
     action RecordColorChange(EditorModel item, Color before, Color after)
+        text beforeName = item:GetName()
+        if beforeName = undefined
+            beforeName = ""
+        end
+        text afterName = beforeName
+        if colorNames:IsSameColor(before, after) = false
+            text colorName = colorNames:GetName(after)
+            boolean alreadyNamed = beforeName = colorName or beforeName:StartsWith(colorName + " ")
+            if colorNames:GetName(before) not= colorName or alreadyNamed = false
+                afterName = GetColoredName(item, after)
+            end
+        end
+        if afterName not= beforeName
+            RenameItem(item, afterName)
+        end
+
         SceneEditorColorEdit edit
         edit:Create(me, item, before:Copy(), after:Copy())
+        edit:SetNames(beforeName, afterName)
         editManager:Add(edit)
+    end
+
+    /*
+        Renames an object without recording an undo step. Its selection highlight, which screen
+        readers read, gets the same name, and the Object Properties fields are refreshed if the
+        object is selected. Color changes and their undo and redo use this.
+    */
+    action RenameItem(EditorModel item, text name)
+        item:SetName(name)
+
+        Item renamed = item
+        integer counter = 0
+        repeat while counter < filterHighlights:GetSize()
+            SelectionHighlight highlight = filterHighlights:Get(counter)
+            if highlight:GetItem() = renamed
+                highlight:SetName(name)
+            end
+            counter = counter + 1
+        end
+
+        RefreshPropertiesIfSelected(item)
     end
 
     /*
@@ -3160,7 +3246,13 @@ action Update(number seconds)
     */
     action SetItemColor(EditorModel item, Color color)
         item:SetColor(color:Copy())
+        RefreshPropertiesIfSelected(item)
+    end
 
+    /*
+        Refreshes the Object Properties fields if the given object is selected.
+    */
+    private action RefreshPropertiesIfSelected(EditorModel item)
         // The selection can be the model's highlight rather than the model itself.
         EditorItem selected = GetSelectedItem()
         Item selectedModel = selected

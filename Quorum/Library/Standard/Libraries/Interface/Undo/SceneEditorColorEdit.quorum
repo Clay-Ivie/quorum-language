@@ -7,7 +7,8 @@ use Libraries.Interface.Controls.Scenes.Items.EditorModel
 
 /*
     SceneEditorColorEdit records an object's color being changed in the scene editor, such as with
-    the color picker or the eye dropper, so the change can be undone and redone. Undoing and redoing
+    the color picker or the eye dropper, so the change can be undone and redone. If the change also
+    renamed the object to start with its new color, the name is undone and redone too. Undoing and redoing
     announce the object's color to screen readers, since the change can't otherwise be noticed
     without seeing it.
 */
@@ -17,6 +18,8 @@ class SceneEditorColorEdit is Edit
     EditorModel item = undefined
     Color before = undefined
     Color after = undefined
+    text beforeName = undefined
+    text afterName = undefined
 
     /*
     This action sets up the edit with the object's color before and after the change.
@@ -28,13 +31,28 @@ class SceneEditorColorEdit is Edit
         me:after = after
     end
 
+    /*
+    This action records the object's name before and after the change, for a color change that
+    also renamed the object. Undo and redo restore the matching name.
+    */
+    action SetNames(text beforeName, text afterName)
+        me:beforeName = beforeName
+        me:afterName = afterName
+    end
+
     action Undo
         controller:SetItemColor(item, before)
+        if beforeName not= afterName
+            controller:RenameItem(item, beforeName)
+        end
         controller:AnnounceItemColor(item, "Undo color. ")
     end
 
     action Redo
         controller:SetItemColor(item, after)
+        if beforeName not= afterName
+            controller:RenameItem(item, afterName)
+        end
         controller:AnnounceItemColor(item, "Redo color. ")
     end
 

@@ -109,6 +109,38 @@ class SceneColorNames
     end
 
     /*
+        Returns true if the two colors show the same red, green, and blue values in the color fields,
+        each from 0 to 255. Two missing colors count as the same.
+    */
+    action IsSameColor(Color first, Color second) returns boolean
+        if first = undefined or second = undefined
+            return first = undefined and second = undefined
+        end
+        return ToByte(first:GetRed()) = ToByte(second:GetRed()) and ToByte(first:GetGreen()) = ToByte(second:GetGreen()) and ToByte(first:GetBlue()) = ToByte(second:GetBlue())
+    end
+
+    /*
+        Removes a color name and the space after it from the start of a name, so "Dark Blue Coin"
+        becomes "Coin". If more than one color name matches, the longest is removed. A name with no color at the start, or with nothing after the color, is returned unchanged.
+    */
+    action RemoveColorPrefix(text name) returns text
+        text longest = ""
+        integer index = 0
+        repeat while index < names:GetSize()
+            text colorName = names:Get(index)
+            if colorName:GetSize() > longest:GetSize() and name:GetSize() > colorName:GetSize() + 1 and name:StartsWith(colorName + " ")
+                longest = colorName
+            end
+            index = index + 1
+        end
+
+        if longest:IsEmpty()
+            return name
+        end
+        return name:GetSubtext(longest:GetSize() + 1)
+    end
+
+    /*
         Returns the index of the named color that looks closest to the given color. If paletteOnly is
         true, only the color picker's swatches are considered.
     */
