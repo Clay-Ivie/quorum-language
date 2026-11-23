@@ -5,6 +5,7 @@ use Libraries.Containers.Array
 use Libraries.Interface.Item3D
 use Libraries.Interface.Controls.Scenes.Items.EditorItem
 use Libraries.Interface.Behaviors.Behavior
+use Libraries.Interface.Behaviors.Scenes.Properties.CancelEyeDropperBehavior
 
 /*
     This behavior is used in the scene editor to stop a selection. In the scene 
@@ -19,6 +20,12 @@ class SelectionCancelBehavior is Behavior
     Array<Item3D> emptyArray
 
     action Run(BehaviorEvent event)
+        // While the eye dropper is on, Escape turns it off instead of emptying the selection.
+        CancelEyeDropperBehavior eyeDropperCancel
+        if eyeDropperCancel:CancelIfActive(event)
+            return now
+        end
+
         if event:GetItem() is EditorItem
             EditorItem item = cast(EditorItem, event:GetItem())
             item:GetSceneEditor():SetFilteredItems(emptyArray, true)

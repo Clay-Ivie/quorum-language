@@ -1966,6 +1966,10 @@ InputSet shiftF10SetTextBox
         selectionCancelSet:SetKeyboardInput(keys:ESCAPE)
         cameraItemTable2D:Add(selectionCancelSet, selectionCancelBehavior)
 
+        // Escape turns off the eye dropper when the scene editor itself has focus.
+        CancelEyeDropperBehavior cancelEyeDropperBehavior
+        table:Add(selectionCancelSet, cancelEyeDropperBehavior)
+
         // 3D camera set
         cameraItemTable3D:Add(reportLocation, reportLocationBehavior)
 

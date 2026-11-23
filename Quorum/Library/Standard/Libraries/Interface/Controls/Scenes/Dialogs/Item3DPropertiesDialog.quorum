@@ -21,6 +21,7 @@ use Libraries.Interface.Controls.Scenes.Items.EditorItem
 use Libraries.Interface.Controls.Scenes.Items.EditorItem3D
 use Libraries.Interface.Selections.SceneEditorSelection
 use Libraries.Interface.Controls.Scenes.Items.Highlights.ModelSelectionHighlight
+use Libraries.Interface.Controls.Scenes.Items.Highlights.SelectionHighlight
 use Libraries.Interface.Controls.Scenes.Items.EditorModel
 use Libraries.Interface.Item
 use Libraries.Interface.Controls.Scenes.Items.Previews.ModelPreview
@@ -699,18 +700,44 @@ FlowLayout responseGroupLayout
         end
 
         if current:GetRed() not= start:GetRed() or current:GetGreen() not= start:GetGreen() or current:GetBlue() not= start:GetBlue() or current:GetAlpha() not= start:GetAlpha()
+            // No message is sent here: this runs as focus moves to another control, whose focus
+            // announcement would cut it off. The object's highlight reads its color instead.
             GetSceneEditor():RecordColorChange(model, start, current)
-            // Say which palette color the typed values are, or the closest one for a custom color.
-            GetSceneEditor():NotifyAccessibility(me, "Color " + GetSceneEditor():GetColorDescription(current))
         end
     end
 
     action SetColorFields(number red, number green, number blue)
         suppressTextChanges = true
-        colorRedField:SetText(ToColorText(red))
-        colorGreenField:SetText(ToColorText(green))
-        colorBlueField:SetText(ToColorText(blue))
+        SetFieldText(colorRedField, ToColorText(red))
+        SetFieldText(colorGreenField, ToColorText(green))
+        SetFieldText(colorBlueField, ToColorText(blue))
         suppressTextChanges = false
+    end
+
+    /*
+        Returns the name of the object being edited. For a selection highlight this is the selected
+        item's name, since the highlight's own spoken name can briefly be a message such as "Coin
+        pasted, now in Coin Copy 1".
+    */
+    private action GetItemName(EditorItem3D item) returns text
+        if item is SelectionHighlight
+            SelectionHighlight highlight = cast(SelectionHighlight, cast(Object, item))
+            if highlight:GetItem() not= undefined
+                return highlight:GetItem():GetName()
+            end
+        end
+        return item:GetName()
+    end
+
+    /*
+        Sets a field's text only if it is different. Every change to a field's text is sent to
+        screen readers, so setting unchanged values would send many messages at once and drown out
+        the one that matters, such as the name of a color that was just applied.
+    */
+    private action SetFieldText(TextField field, text value)
+        if field:GetText() not= value
+            field:SetText(value)
+        end
     end
 
     /*
@@ -731,29 +758,29 @@ FlowLayout responseGroupLayout
         properties
     */
     action SetFields(EditorItem3D item)
-        nameField:SetText(item:GetName())
-        positionXField:SetText("" + item:GetX())
-        positionYField:SetText("" + item:GetY())
-        positionZField:SetText("" + item:GetZ())
-        scaleXField:SetText("" + item:GetScaleX())
-        scaleYField:SetText("" + item:GetScaleY())
-        scaleZField:SetText("" + item:GetScaleZ())
-        rotationYawField:SetText("" + item:GetYaw())
-        rotationPitchField:SetText("" + item:GetPitch())
-        rotationRollField:SetText("" + item:GetRoll())
+        SetFieldText(nameField, GetItemName(item))
+        SetFieldText(positionXField, "" + item:GetX())
+        SetFieldText(positionYField, "" + item:GetY())
+        SetFieldText(positionZField, "" + item:GetZ())
+        SetFieldText(scaleXField, "" + item:GetScaleX())
+        SetFieldText(scaleYField, "" + item:GetScaleY())
+        SetFieldText(scaleZField, "" + item:GetScaleZ())
+        SetFieldText(rotationYawField, "" + item:GetYaw())
+        SetFieldText(rotationPitchField, "" + item:GetPitch())
+        SetFieldText(rotationRollField, "" + item:GetRoll())
         
         // Showing the color must not apply it back to the object. The fields round to whole numbers,
         // so applying them would change the color slightly and record an undo step.
         suppressTextChanges = true
         Color color = item:GetColor()
         if color not= undefined
-            colorRedField:SetText(ToColorText(color:GetRed()))
-            colorGreenField:SetText(ToColorText(color:GetGreen()))
-            colorBlueField:SetText(ToColorText(color:GetBlue()))
+            SetFieldText(colorRedField, ToColorText(color:GetRed()))
+            SetFieldText(colorGreenField, ToColorText(color:GetGreen()))
+            SetFieldText(colorBlueField, ToColorText(color:GetBlue()))
         else
-            colorRedField:SetText("")
-            colorGreenField:SetText("")
-            colorBlueField:SetText("")
+            SetFieldText(colorRedField, "")
+            SetFieldText(colorGreenField, "")
+            SetFieldText(colorBlueField, "")
         end
         suppressTextChanges = false
 
@@ -762,9 +789,9 @@ FlowLayout responseGroupLayout
         integer responsive = item:GetEditorResponsiveness()
         responsivenessGroup:GetButtonAt(responsive):SetToggleState(true)
 
-        massField:SetText("" + item:GetEditorMass())
-        frictionField:SetText("" + item:GetEditorFriction())
-        restitutionField:SetText("" + item:GetEditorRestitution())
+        SetFieldText(massField, "" + item:GetEditorMass())
+        SetFieldText(frictionField, "" + item:GetEditorFriction())
+        SetFieldText(restitutionField, "" + item:GetEditorRestitution())
     end
 
     /*
@@ -784,7 +811,7 @@ FlowLayout responseGroupLayout
         end
 
         if control:Equals(nameField)
-            if nameField:GetText() not= currentItem:GetName()
+            if nameField:GetText() not= GetItemName(currentItem)
                 currentItem:SetName(nameField:GetText())
             end
         elseif control:Equals(positionXField)

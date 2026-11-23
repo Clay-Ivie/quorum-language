@@ -1,0 +1,42 @@
+package Libraries.Interface.Behaviors.Scenes.Properties
+
+use Libraries.Interface.Events.BehaviorEvent
+use Libraries.Interface.Behaviors.Behavior
+use Libraries.Interface.Controls.Scenes.SceneEditor
+use Libraries.Interface.Controls.Scenes.Items.EditorItem
+use Libraries.Interface.Controls.Scenes.Dialogs.PropertiesDialog
+
+/*
+    This behavior turns off the eye dropper when Escape is pressed, without changing any colors.
+    It runs when the scene editor itself has focus. Escape on a selected object or in a properties
+    dialog is handled by SelectionCancelBehavior and UnfocusPropertiesBehavior, which call
+    CancelIfActive first.
+*/
+class CancelEyeDropperBehavior is Behavior
+    action Run(BehaviorEvent event)
+        CancelIfActive(event)
+    end
+
+    /*
+        Turns off the eye dropper if it is on, and returns true if it was. The scene editor is found
+        from the item that received the event: the scene editor, an object in it, or a properties dialog.
+    */
+    action CancelIfActive(BehaviorEvent event) returns boolean
+        SceneEditor editor = undefined
+        if event:GetItem() is SceneEditor
+            editor = cast(SceneEditor, event:GetItem())
+        elseif event:GetItem() is EditorItem
+            EditorItem item = cast(EditorItem, event:GetItem())
+            editor = item:GetSceneEditor()
+        elseif event:GetItem() is PropertiesDialog
+            PropertiesDialog dialog = cast(PropertiesDialog, event:GetItem())
+            editor = dialog:GetSceneEditor()
+        end
+
+        if editor = undefined or editor:IsEyeDropperActive() = false
+            return false
+        end
+        editor:CancelEyeDropper()
+        return true
+    end
+end

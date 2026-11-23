@@ -4,6 +4,7 @@ use Libraries.Interface.Events.BehaviorEvent
 use Libraries.Interface.Controls.Scenes.Dialogs.PropertiesDialog
 use Libraries.Interface.Controls.Scenes.SceneEditor
 use Libraries.Interface.Behaviors.Behavior
+use Libraries.Interface.Events.KeyboardEvent
 
 /*
     This behavior is used in the scene editor from any properties dialog. This behavior 
@@ -14,6 +15,16 @@ use Libraries.Interface.Behaviors.Behavior
 */
 class UnfocusPropertiesBehavior is Behavior
     action Run(BehaviorEvent event)
+        // While the eye dropper is on, Escape turns it off instead. Enter, which also runs this
+        // behavior, still just moves focus away.
+        KeyboardEvent keyboardEvent = event:GetKeyboardEvent()
+        if keyboardEvent not= undefined and keyboardEvent:keyCode = keyboardEvent:ESCAPE
+            CancelEyeDropperBehavior eyeDropperCancel
+            if eyeDropperCancel:CancelIfActive(event)
+                return now
+            end
+        end
+
         SceneEditor controller = undefined
 
         if event:GetItem() is PropertiesDialog

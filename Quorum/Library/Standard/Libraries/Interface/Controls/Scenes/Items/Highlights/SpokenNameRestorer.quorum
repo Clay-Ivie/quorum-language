@@ -1,0 +1,27 @@
+package Libraries.Interface.Controls.Scenes.Items.Highlights
+
+use Libraries.Interface.Events.FocusListener
+use Libraries.Interface.Events.FocusEvent
+
+/*
+    The SpokenNameRestorer class gives a selection highlight its item's name back when the highlight
+    loses focus, after SetSpokenName replaced it with a message such as "Coin pasted, now in Coin
+    Copy 1". Waiting until focus leaves means the name never changes while a screen reader is still
+    reading the message, which would cut it off.
+*/
+class SpokenNameRestorer is FocusListener
+    SelectionHighlight highlight = undefined
+
+    action SetHighlight(SelectionHighlight selectionHighlight)
+        highlight = selectionHighlight
+    end
+
+    action GainedFocus(FocusEvent event)
+    end
+
+    action LostFocus(FocusEvent event)
+        if highlight not= undefined
+            highlight:RestoreSpokenName()
+        end
+    end
+end

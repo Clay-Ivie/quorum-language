@@ -6,11 +6,18 @@ use Libraries.Containers.Array
 use Libraries.Interface.Controls.Scenes.Layers.EditorLayer
 use Libraries.Interface.Controls.Scenes.SceneEditor
 
+/*
+    SceneEditorInsertEdit records items being added to the scene editor, so adding them can be undone
+    and redone. If the edit is given an action name, such as "paste" or "duplicate", undoing and
+    redoing it tell screen readers which items were removed or added back, as in "Undo paste. Removed
+    Coin Copy 1".
+*/
 class SceneEditorInsertEdit is Edit
     
     SceneEditor controller = undefined
     Array<Item> items = undefined
     EditorLayer layer = undefined
+    text actionName = ""
 
     action Create(SceneEditor controller, EditorLayer layer, Item item)
         me:controller = controller
@@ -27,11 +34,23 @@ class SceneEditorInsertEdit is Edit
         me:layer = layer
     end
 
+    /*
+    This action names what added the items, such as "paste" or "duplicate", for the undo and redo
+    messages. Without a name, undo and redo say nothing.
+    */
+    action SetActionName(text name)
+        actionName = name
+    end
+
     action Undo
         integer counter = 0
         repeat while counter < items:GetSize()
             controller:Delete(items:Get(counter))
             counter = counter + 1
+        end
+
+        if actionName not= ""
+            controller:NotifyAccessibility(controller, "Undo " + actionName + ". Removed " + controller:DescribeItems(items))
         end
     end
 
@@ -40,6 +59,10 @@ class SceneEditorInsertEdit is Edit
         repeat while counter < items:GetSize()
             controller:Add(layer, items:Get(counter))
             counter = counter + 1
+        end
+
+        if actionName not= ""
+            controller:NotifyAccessibility(controller, "Redo " + actionName + ". Added " + controller:DescribeItems(items))
         end
     end
 end

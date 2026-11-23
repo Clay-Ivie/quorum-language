@@ -15,6 +15,10 @@ use Libraries.Interface.Controls.Scenes.Items.EditorItem
 */
 class SelectionHighlight is EditorItem
 
+    // True while SetSpokenName has replaced the highlight's name with a message.
+    boolean hasSpokenName = false
+    SpokenNameRestorer spokenNameRestorer = undefined
+
     /*
         Returns the item that is being selected and that the highlight will try to
         encapsulate. 
@@ -30,6 +34,39 @@ class SelectionHighlight is EditorItem
             item:SetName(name)
         end
         parent:EditorItem:SetName(name)
+    end
+
+    /*
+        Sets the name screen readers read for the highlight, without renaming the item being selected.
+        The scene editor uses this so a highlight gaining focus can say what just happened, such as
+        "Coin pasted, now in Coin Copy 1", in place of the item's name. The item's name comes back
+        when the highlight loses focus.
+    */
+    action SetSpokenName(text name)
+        parent:EditorItem:SetName(name)
+        hasSpokenName = true
+        if spokenNameRestorer = undefined
+            SpokenNameRestorer restorer
+            restorer:SetHighlight(me)
+            spokenNameRestorer = restorer
+            AddFocusListener(restorer)
+        end
+    end
+
+    /*
+        Gives the highlight its item's name back after SetSpokenName. Nothing happens if the spoken
+        name was not replaced.
+    */
+    action RestoreSpokenName
+        if hasSpokenName = false
+            return now
+        end
+        hasSpokenName = false
+
+        Item item = GetItem()
+        if item not= undefined
+            parent:EditorItem:SetName(item:GetName())
+        end
     end
 
     /*

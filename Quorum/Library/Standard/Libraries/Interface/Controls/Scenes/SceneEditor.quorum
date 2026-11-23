@@ -1601,12 +1601,8 @@ action Update(number seconds)
                 highlight:SetNextFocus(filterHighlights:Get(counter + 1))
             end 
 
-            number x = math:Round(item:GetGlobalX(), 2)
-            number y = math:Round(item:GetGlobalY(), 2)
-            number z = math:Round(item:GetGlobalZ(), 2)
-
             highlight:SetName(item:GetName())
-            highlight:SetDescription((counter + 1) + " of " + filterHighlights:GetSize() + ": " + x + ", " + y + ", " + z)
+            highlight:SetDescription(GetHighlightDescription(counter, item))
             counter = counter + 1
         end
 
@@ -1616,6 +1612,121 @@ action Update(number seconds)
         else
             SetPreviousFocus(undefined)
             SetNextFocus(undefined)
+        end
+    end
+
+    /*
+        Returns what screen readers read after a selected object's name: its place among the selected
+        objects or among objects with the same name, and its position, as in "2 of 3 named Yellow
+        Coin: 0, 1.5, 3". The color isn't included, since color changes put it in the object's name.
+    */
+    private action GetHighlightDescription(integer index, Item item) returns text
+        number x = math:Round(item:GetGlobalX(), 2)
+        number y = math:Round(item:GetGlobalY(), 2)
+        number z = math:Round(item:GetGlobalZ(), 2)
+        text description = x + ", " + y + ", " + z
+
+        // With several items selected, Tab moves between them, so their order is given. Otherwise the
+        // item's place among others with the same name is given, as in "2 of 3 named Orange Coin".
+        if filterHighlights:GetSize() > 1
+            description = (index + 1) + " of " + filterHighlights:GetSize() + " selected: " + description
+        else
+            text namePosition = GetNamePosition(item)
+            if namePosition not= ""
+                description = namePosition + ": " + description
+            end
+        end
+        return description
+    end
+
+    /*
+        Returns the item's place among the items in its layer that share its name once any " Copy N"
+        suffix is removed, as in "2 of 3 named Orange Coin" for "Orange Coin Copy 1" when "Orange Coin"
+        and "Orange Coin Copy 4" also exist. The item without a suffix comes first, then the copies in
+        number order. Returns an empty text if no other item shares the name.
+    */
+    private action GetNamePosition(Item item) returns text
+        text name = item:GetName()
+        if name = undefined
+            return ""
+        end
+        text baseName = RemoveCopySuffix(name)
+        integer copyNumber = GetCopyNumber(name)
+
+        Array<text> names
+        SceneConstants constants
+        if item is Item3D
+            Item3D item3D = cast(Item3D, item)
+            if item3D:GetLayer() is EditorLayer3D
+                EditorLayer3D layer3D = cast(EditorLayer3D, item3D:GetLayer())
+                Iterator<Item3D> items = layer3D:GetIterator()
+                repeat while items:HasNext()
+                    Item3D other = items:Next()
+                    if other:HasProperty(constants:EDITOR_TAG) = false and other:GetName() not= undefined
+                        names:Add(other:GetName())
+                    end
+                end
+            end
+        elseif item is Item2D
+            Item2D item2D = cast(Item2D, item)
+            if item2D:GetLayer() is EditorLayer2D
+                EditorLayer2D layer2D = cast(EditorLayer2D, item2D:GetLayer())
+                Iterator<Item2D> items2D = layer2D:GetIterator()
+                repeat while items2D:HasNext()
+                    Item2D other2D = items2D:Next()
+                    if other2D:HasProperty(constants:EDITOR_TAG) = false and other2D:GetName() not= undefined
+                        names:Add(other2D:GetName())
+                    end
+                end
+            end
+        end
+
+        integer count = 0
+        integer before = 0
+        integer counter = 0
+        repeat while counter < names:GetSize()
+            text otherName = names:Get(counter)
+            if RemoveCopySuffix(otherName) = baseName
+                count = count + 1
+                if GetCopyNumber(otherName) < copyNumber
+                    before = before + 1
+                end
+            end
+            counter = counter + 1
+        end
+
+        if count < 2
+            return ""
+        end
+        return (before + 1) + " of " + count + " named " + baseName
+    end
+
+    /*
+        Returns the number in a trailing " Copy N" suffix, or 0 if the name has none.
+    */
+    private action GetCopyNumber(text name) returns integer
+        if RemoveCopySuffix(name) = name
+            return 0
+        end
+        Array<text> words = name:Split(" ")
+        return words:Get(words:GetSize() - 1):ParseInteger()
+    end
+
+    /*
+        Updates the description of the highlight around the given object, such as after it is renamed
+        and its place among objects with the same name changes. The description is only set if it changed, since each change is sent to screen readers.
+    */
+    private action UpdateHighlightDescription(Item item)
+        integer counter = 0
+        repeat while counter < filterHighlights:GetSize()
+            SelectionHighlight highlight = filterHighlights:Get(counter)
+            if highlight:GetItem() = item
+                text description = GetHighlightDescription(counter, item)
+                if highlight:GetDescription() not= description
+                    highlight:SetDescription(description)
+                end
+            end
+            counter = counter + 1
         end
     end
 
@@ -1764,8 +1875,11 @@ action Update(number seconds)
             return now
         end
 
-        Add(layer, copy)
-        NotifyAccessibility(copy, "Duplicated " + copy:GetName())
+        AddToLayer(layer, copy)
+        SceneEditorInsertEdit edit
+        edit:Create(me, layer, copy)
+        edit:SetActionName("duplicate")
+        editManager:Add(edit)
 
         if GetSelectedLayer() not= layer
             SetSelectedLayer(layer)
@@ -1774,6 +1888,7 @@ action Update(number seconds)
         Array<Item> selected
         selected:Add(copy)
         SetFilteredItems(selected, true)
+        AnnounceOnSelection(item:GetName() + " duplicated, now in " + copy:GetName())
     end
 
     /*
@@ -2013,18 +2128,22 @@ action Update(number seconds)
         end
 
         Array<JavaScriptObjectNotation> copies
+        Array<Item> copied
         integer counter = 0
         repeat while counter < items:GetSize()
             Item item = items:Get(counter)
             if item is Item3D
                 Item3D original = cast(Item3D, item)
                 copies:Add(WrapArrayProperties(SaveItem3D(original)))
+                copied:Add(item)
             end
             counter = counter + 1
         end
 
         if copies:IsEmpty() = false
             copiedItemsJson = copies
+            // Sent after a short wait, so the key press or menu announcement doesn't cut it off.
+            AnnounceAfterFocus(DescribeItems(copied) + " copied")
         end
     end
 
@@ -2087,9 +2206,13 @@ action Update(number seconds)
         end
 
         Array<Item> pasted
+        text originalName = ""
         counter = 0
         repeat while counter < copies:GetSize()
             Item3D copy3D = copies:Get(counter)
+            if counter = 0
+                originalName = copy3D:GetName()
+            end
             // Each pasted item is added before the next is named, so items pasted together get different numbers.
             copy3D:SetName(GetCopyName(layer, copy3D:GetName()))
             copy3D:SetPosition(copy3D:GetX() + shiftX, copy3D:GetY() + shiftY, copy3D:GetZ() + shiftZ)
@@ -2100,16 +2223,16 @@ action Update(number seconds)
 
         SceneEditorInsertEdit edit
         edit:Create(me, layer, pasted)
+        edit:SetActionName("paste")
         editManager:Add(edit)
-
-        if pasted:GetSize() = 1
-            NotifyAccessibility(pasted:Get(0), "Pasted " + pasted:Get(0):GetName())
-        else
-            NotifyAccessibility(pasted:Get(0), "Pasted " + pasted:GetSize() + " items")
-        end
 
         // As with Duplicate, the pasted items are selected so they can be moved or edited right away.
         SetFilteredItems(pasted, true)
+        if pasted:GetSize() = 1
+            AnnounceOnSelection(originalName + " pasted, now in " + pasted:Get(0):GetName())
+        else
+            AnnounceOnSelection(pasted:GetSize() + " items pasted, now in " + pasted:Get(0):GetName())
+        end
     end
 
     /*
@@ -3061,6 +3184,33 @@ action Update(number seconds)
     end
 
     /*
+        Says a message as the first selected item gains focus, such as after pasting. A message sent
+        separately would be cut off by the focus announcement, so instead the highlight's spoken name
+        is replaced by the message until focus leaves it. Screen readers then read the message followed
+        by the highlight's usual description, such as "Coin pasted, now in Coin Copy 1, 2 of 2 named
+        Coin: 2, 0, 0. Yellow". Call this right after SetFilteredItems, before the focus change is
+        announced on the next frame.
+    */
+    private action AnnounceOnSelection(text message)
+        if filterHighlights:IsEmpty()
+            NotifyAccessibility(me, message)
+            return now
+        end
+        filterHighlights:Get(0):SetSpokenName(message)
+    end
+
+    /*
+        Returns the name of the only item in the array, or how many items there are, as in "Coin" or
+        "3 items". Copy, paste, and duplicate messages, and their undo and redo, use this.
+    */
+    action DescribeItems(Array<Item> items) returns text
+        if items:GetSize() = 1
+            return items:Get(0):GetName()
+        end
+        return items:GetSize() + " items"
+    end
+
+    /*
         Moves the game camera preview to the next corner of the editor, going clockwise. If the
         preview is hidden, it is shown, so the move can be seen.
     */
@@ -3108,7 +3258,7 @@ action Update(number seconds)
         end
 
         eyeDropperTarget = target
-        NotifyAccessibility(me, "Eye dropper on. Click an object to copy its color to " + GetEyeDropperName(target) + ", or click empty space to cancel.")
+        NotifyAccessibility(me, "Eye dropper on. Click an object to copy its color to " + GetEyeDropperName(target) + ", or press Escape or click empty space to cancel.")
     end
 
     /*
@@ -3120,7 +3270,7 @@ action Update(number seconds)
 
     /*
         Turns off the eye dropper without changing any colors, and selects the target object again.
-        Clicking empty space in the scene does this.
+        Clicking empty space in the scene or pressing Escape does this.
     */
     action CancelEyeDropper
         if eyeDropperTarget = undefined
@@ -3237,6 +3387,7 @@ action Update(number seconds)
             counter = counter + 1
         end
 
+        UpdateHighlightDescription(item)
         RefreshPropertiesIfSelected(item)
     end
 
@@ -3253,17 +3404,27 @@ action Update(number seconds)
         Refreshes the Object Properties fields if the given object is selected.
     */
     private action RefreshPropertiesIfSelected(EditorModel item)
+        if IsSelectedModel(item)
+            UpdateActivePropertiesDialog(GetSelectedItem())
+        end
+    end
+
+    /*
+        Returns true if the given object is selected, either directly or through its highlight.
+    */
+    private action IsSelectedModel(EditorModel item) returns boolean
         // The selection can be the model's highlight rather than the model itself.
         EditorItem selected = GetSelectedItem()
+        if selected = undefined
+            return false
+        end
         Item selectedModel = selected
         if selected is ModelSelectionHighlight
             ModelSelectionHighlight highlight = cast(ModelSelectionHighlight, selected)
             selectedModel = highlight:GetEditorModel()
         end
-        Item changed = item
-        if selected not= undefined and selectedModel = changed
-            UpdateActivePropertiesDialog(selected)
-        end
+        Item model = item
+        return selectedModel = model
     end
 
     /*
@@ -3281,7 +3442,15 @@ action Update(number seconds)
         return colorNames:GetDescription(color)
     end
 
+    /*
+        Selects the eye dropper's target again. If it is still selected, nothing is done, because
+        selecting it would move focus and the focus announcement would cut off the eye dropper's message.
+    */
     private action SelectEyeDropperTarget(EditorModel target)
+        if IsSelectedModel(target)
+            return now
+        end
+
         Array<Item> items
         items:Add(target)
         SetFilteredItems(items, true)
@@ -3334,26 +3503,6 @@ action Update(number seconds)
 
     action SetSelectedItem(EditorItem item)
         selection:SetSelection(item)
-        AnnounceSelectedColor(item)
-    end
-
-    /*
-        Tells screen readers the color of a newly selected object, such as a box or sphere, after its
-        name has been read. Screen readers only read the selection's name when it gains focus, so the
-        color is announced separately. Items without a color, such as lights, say nothing extra.
-    */
-    private action AnnounceSelectedColor(EditorItem item)
-        EditorModel model = undefined
-        if item is ModelSelectionHighlight
-            ModelSelectionHighlight highlight = cast(ModelSelectionHighlight, item)
-            model = highlight:GetEditorModel()
-        elseif item is EditorModel
-            model = cast(EditorModel, cast(Object, item))
-        end
-
-        if model not= undefined and model:GetColor() not= undefined
-            AnnounceAfterFocus(GetColorDescription(model:GetColor()))
-        end
     end
 
     action SetSelectedLayer(EditorLayer layer)
