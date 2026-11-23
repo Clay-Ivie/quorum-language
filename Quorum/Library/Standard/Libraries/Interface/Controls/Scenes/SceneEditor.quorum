@@ -1802,15 +1802,22 @@ action Update(number seconds)
     end
 
     /*
-    This action returns the name for a new copy of an item. Any " Copy" suffix is removed from the
-    original name first, so copying "Coin Copy 2" also produces "Coin Copy 3" rather than "Coin Copy 2 Copy 1".
-    The number is the first one not already used by an item in the layer.
+    This action returns the name for a new copy of an item. A trailing " Copy N" suffix, where N is a
+    whole number, is removed from the original name first, so copying "Coin Copy 2" produces "Coin Copy 3"
+    rather than "Coin Copy 2 Copy 1". Names that only contain "Copy" elsewhere, like "Coin Copy Machine",
+    are kept whole. The number is the first one not already used by an item in the layer.
     */
     private action GetCopyName(EditorLayer layer, text originalName) returns text
         text baseName = originalName
-        Array<text> parts = originalName:Split(" Copy")
-        if parts:Get(0):IsEmpty() = false
-            baseName = parts:Get(0)
+        Array<text> words = originalName:Split(" ")
+        if words:GetSize() > 2
+            text lastWord = words:Get(words:GetSize() - 1)
+            if words:Get(words:GetSize() - 2) = "Copy" and IsWholeNumber(lastWord)
+                text strippedName = originalName:GetSubtext(0, originalName:GetSize() - lastWord:GetSize() - 6)
+                if strippedName:IsEmpty() = false
+                    baseName = strippedName
+                end
+            end
         end
 
         integer copyNumber = 1
