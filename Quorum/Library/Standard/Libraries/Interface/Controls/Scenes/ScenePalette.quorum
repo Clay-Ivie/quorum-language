@@ -282,6 +282,17 @@ class ScenePalette is Tree
             end
             primitives3D:Add(cylinder)
 
+            ModelBlueprint human
+            human:SetName("Human")
+            human:SetDescription("A human figure that is 2 units tall, with arms and legs that can be posed.")
+            human:SetDimensions(0.64, 1.9, 0.4)
+            human:SetScale(1, 1, 1)
+            human:SetRotation(0, 0, 0)
+            human:SetColor(0.2, 0.4, 0.85, 1)
+            human:SetModelType(properties:HUMAN)
+            human:SetPaletteIcon(LoadDefaultIcon())
+            primitives3D:Add(human)
+
             PointLightBlueprint pointLight
             pointLight:SetName("Point Light")
             pointLight:SetDescription("A light at a point that shines in a sphere all around it.")

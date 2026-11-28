@@ -52,6 +52,8 @@ class ModelPreview is ItemPreview3D
             LoadSphere(schematic:GetWidth(), schematic:GetHeight(), schematic:GetDepth(), color)
         elseif modelType = properties:CYLINDER
             LoadCylinder(schematic:GetWidth(), schematic:GetHeight(), schematic:GetDepth(), color)
+        elseif modelType = properties:HUMAN
+            LoadHuman(schematic:GetHeight() / 0.95, color)
         elseif modelType = properties:CUSTOM
             modelFile = schematic:GetModelFile()
 
@@ -107,6 +109,8 @@ class ModelPreview is ItemPreview3D
             model:LoadSphere(schematic:GetWidth(), schematic:GetHeight(), schematic:GetDepth(), color)
         elseif modelType = properties:CYLINDER
             model:LoadCylinder(schematic:GetWidth(), schematic:GetHeight(), schematic:GetDepth(), color)
+        elseif modelType = properties:HUMAN
+            model:LoadHuman(schematic:GetHeight() / 0.95, color)
         elseif modelType = properties:CUSTOM
             model:Load(modelFile)
             SetColor(color)
