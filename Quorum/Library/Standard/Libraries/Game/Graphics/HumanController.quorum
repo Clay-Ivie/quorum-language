@@ -1,0 +1,154 @@
+package Libraries.Game.Graphics
+
+use Libraries.Game.InputMonitor
+use Libraries.Interface.Events.KeyboardEvent
+use Libraries.Compute.Math
+
+/*
+The HumanController class lets a player walk a humanoid Model around a 3D
+scene using the arrow keys. While the human walks, it turns to face the
+direction it is moving, and its arms and legs swing like a walking person.
+When no arrow key is pressed, the limbs return to their resting position.
+The Model must be loaded with LoadHuman, because the controller rotates the
+limbs that LoadHuman creates.
+
+Attribute: Example
+
+use Libraries.Game.Game
+use Libraries.Game.Graphics.Model
+use Libraries.Game.Graphics.Color
+use Libraries.Game.Graphics.HumanController
+
+class Main is Game
+    Model person
+    HumanController controller
+
+    action Main
+        StartGame()
+    end
+
+    action CreateGame
+        Color blue
+        blue:SetColor(0.2, 0.4, 0.85, 1)
+        person:LoadHuman(2, blue)
+        Add(person)
+
+        controller:SetHuman(person)
+    end
+
+    action Update(number seconds)
+        controller:Update(seconds)
+    end
+end
+*/
+class HumanController
+    Model human = undefined
+    InputMonitor monitor
+    KeyboardEvent keys
+    Math math
+
+    number speed = 2
+    number swingAngle = 30
+    number swingSpeed = 8
+    number walkTime = 0
+    boolean walking = false
+
+    /*
+    This action sets which human Model the controller moves. The Model
+    should already be loaded with LoadHuman.
+
+    Attribute: Parameter model The human Model to control.
+    */
+    action SetHuman(Model model)
+        human = model
+    end
+
+    /*
+    This action returns the human Model the controller is moving, or
+    undefined if none has been set.
+
+    Attribute: Returns The controlled human Model.
+    */
+    action GetHuman returns Model
+        return human
+    end
+
+    /*
+    This action sets how fast the human walks, in units per second.
+
+    Attribute: Parameter value The walking speed.
+    */
+    action SetSpeed(number value)
+        speed = value
+    end
+
+    /*
+    This action returns how fast the human walks, in units per second.
+
+    Attribute: Returns The walking speed.
+    */
+    action GetSpeed returns number
+        return speed
+    end
+
+    /*
+    This action sets how far the arms and legs swing while walking, in
+    degrees.
+
+    Attribute: Parameter degrees The largest angle a limb swings to.
+    */
+    action SetSwingAngle(number degrees)
+        swingAngle = degrees
+    end
+
+    /*
+    This action moves and animates the human based on which arrow keys are
+    pressed. It should be called once per frame, usually from the game's
+    Update action.
+
+    Attribute: Parameter seconds The time since the last frame, in seconds.
+    */
+    action Update(number seconds)
+        if human = undefined
+            return now
+        end
+
+        number dx = 0
+        number dz = 0
+        number yaw = 0
+
+        if monitor:IsKeyPressed(keys:LEFT)
+            dx = -speed
+            yaw = -90
+        elseif monitor:IsKeyPressed(keys:RIGHT)
+            dx = speed
+            yaw = 90
+        elseif monitor:IsKeyPressed(keys:UP)
+            dz = speed
+            yaw = 180
+        elseif monitor:IsKeyPressed(keys:DOWN)
+            dz = -speed
+            yaw = 0
+        end
+
+        if dx not= 0 or dz not= 0
+            human:Move(dx * seconds, 0, dz * seconds)
+            human:SetYawPitchRoll(yaw, 0, 0)
+
+            walkTime = walkTime + seconds
+            number swing = swingAngle * math:Sine(walkTime * swingSpeed)
+            human:SetHumanLimbRotation("leftArm", swing, 0)
+            human:SetHumanLimbRotation("rightArm", -swing, 0)
+            human:SetHumanLimbRotation("leftLeg", -swing, 0)
+            human:SetHumanLimbRotation("rightLeg", swing, 0)
+            walking = true
+        elseif walking
+            walkTime = 0
+            human:SetHumanLimbRotation("leftArm", 0, 0)
+            human:SetHumanLimbRotation("rightArm", 0, 0)
+            human:SetHumanLimbRotation("leftLeg", 0, 0)
+            human:SetHumanLimbRotation("rightLeg", 0, 0)
+            walking = false
+        end
+    end
+end
