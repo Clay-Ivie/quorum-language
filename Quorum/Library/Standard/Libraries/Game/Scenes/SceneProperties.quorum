@@ -139,6 +139,7 @@ shared class SceneProperties
     public constant integer CYLINDER = 2
     public constant integer SPHERE = 3
     public constant integer PLANE = 4
+    public constant integer HUMAN = 5
 
     // Valid values for the TYPE property for Drawable items.
     public constant integer RECTANGLE = 1

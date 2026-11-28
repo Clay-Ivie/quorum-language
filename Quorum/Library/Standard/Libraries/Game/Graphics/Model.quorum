@@ -1981,6 +1981,10 @@ based on its index.*/
         Box box
         box:Set(height * 0.32, height * 0.95, height * 0.2)
         SetShape(box)
+
+        // Record the model type so scenes can save and reload this human.
+                SceneProperties properties
+                modelType = properties:HUMAN
     end
 
     /*

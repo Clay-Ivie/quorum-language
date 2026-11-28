@@ -664,6 +664,17 @@ number restitution = 0
                 elseif color not= undefined
                     model:LoadPlane(size:Get(0), size:Get(1), color)
                 end
+            elseif type = properties:HUMAN
+                // A scene saves a human's measured height, which is 0.95 times
+                // the height passed to LoadHuman, so convert it back here.
+                number humanHeight = size:Get(1) / 0.95
+                if color not= undefined
+                    model:LoadHuman(humanHeight, color)
+                else
+                    Color defaultHumanColor
+                    defaultHumanColor:SetColor(0.7, 0.7, 0.7, 1)
+                    model:LoadHuman(humanHeight, defaultHumanColor)
+                end
             elseif type = properties:CUSTOM
                 model:Load(ConvertToProjectFile(file))
                 model:SetDimensions(size:Get(0), size:Get(1), size:Get(2))
