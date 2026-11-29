@@ -99,7 +99,8 @@ class CameraMouseMoveDirectionBehavior is Behavior
         if movement = LOOK_AROUND
             camera:LookAround(yawChange, -pitchChange)
         else
-            camera:Orbit(yawChange, pitchChange)
+            // Dragging up should raise the camera over the target, so the vertical movement is negated.
+            camera:Orbit(yawChange, -pitchChange)
         end
         editor:EditorCameraChanged()
     end
