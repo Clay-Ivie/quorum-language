@@ -1675,6 +1675,46 @@ InputSet shiftF10SetTextBox
         table:Add3D(mouseScroll, cameraMousePanBehavior)
         table:Add3D(mouseShiftMiddleMouseMoveStart, cameraMousePanBehavior)
         table:Add3D(mouseShiftMiddleMouseMove, cameraMousePanBehavior)
+
+        /*
+        3D camera mouse controls that only need the left button, for mice and trackpads
+        where the right and middle buttons are hard or impossible to use, such as the
+        Apple Magic Mouse. Command (Control on Windows and Linux) means "camera":
+            Command + left drag orbits around the selection.
+            Command + Shift + left drag pans.
+            Command + Option (Control + Alt) + left drag turns the camera in place.
+        Plain left drag and Option (Alt) + left drag move selected items, so the camera
+        stays out of their way. The right and middle button controls above keep working.
+        */
+        CameraMouseMoveDirectionBehavior cameraMouseOrbitBehavior
+        cameraMouseOrbitBehavior:SetMode(cameraMouseOrbitBehavior:ORBIT)
+        CameraMouseMoveDirectionBehavior cameraMouseLookAroundBehavior
+        cameraMouseLookAroundBehavior:SetMode(cameraMouseLookAroundBehavior:LOOK_AROUND)
+
+        InputSet cameraOrbitLeftDrag
+        cameraOrbitLeftDrag:SetMouseMovementInput(mouse:LEFT)
+        cameraOrbitLeftDrag:SetInputTrigger(cameraOrbitLeftDrag:CONTINUE)
+        InputSet cameraPanLeftDrag
+        cameraPanLeftDrag:SetMouseMovementInput(mouse:LEFT)
+        cameraPanLeftDrag:SetInputTrigger(cameraPanLeftDrag:CONTINUE)
+        AddShiftModifier(cameraPanLeftDrag)
+        InputSet cameraLookAroundLeftDrag
+        cameraLookAroundLeftDrag:SetMouseMovementInput(mouse:LEFT)
+        cameraLookAroundLeftDrag:SetInputTrigger(cameraLookAroundLeftDrag:CONTINUE)
+        AddAltModifier(cameraLookAroundLeftDrag)
+        if ShouldUseMacKeys()
+            AddMetaModifier(cameraOrbitLeftDrag)
+            AddMetaModifier(cameraPanLeftDrag)
+            AddMetaModifier(cameraLookAroundLeftDrag)
+        else
+            AddControlModifier(cameraOrbitLeftDrag)
+            AddControlModifier(cameraPanLeftDrag)
+            AddControlModifier(cameraLookAroundLeftDrag)
+        end
+
+        table:Add3D(cameraOrbitLeftDrag, cameraMouseOrbitBehavior)
+        table:Add3D(cameraPanLeftDrag, cameraMousePanBehavior)
+        table:Add3D(cameraLookAroundLeftDrag, cameraMouseLookAroundBehavior)
         
 
         InputSet selectionMoveLeft2DStart = GetLeftArrowKey()
@@ -1767,6 +1807,53 @@ InputSet shiftF10SetTextBox
 
         table:Add(focusCameraSet, focusCameraBehavior)
 
+        /*
+        3D camera keyboard controls. Alt + Shift (Option + Shift on Mac) means "camera":
+            Alt + Shift + arrow keys orbit around the selected item (or the cursor if
+            nothing is selected), one step per key press.
+            Alt + Shift + = and Alt + Shift + - zoom in and out.
+            Alt + Shift + F centers the camera on the selection again after panning.
+        Plain, Shift, Alt and Command (Control) arrow keys stay free for moving, quickly
+        moving and rotating selected items.
+        */
+        CameraOrbitBehavior cameraOrbitLeftBehavior
+        CameraOrbitBehavior cameraOrbitRightBehavior
+        CameraOrbitBehavior cameraOrbitUpBehavior
+        CameraOrbitBehavior cameraOrbitDownBehavior
+        CameraZoomBehavior cameraZoomInBehavior
+        CameraZoomBehavior cameraZoomOutBehavior
+        CameraCenterOnSelectionBehavior cameraCenterOnSelectionBehavior
+
+        cameraOrbitLeftBehavior:SetOrbit(-15, 0)
+        cameraOrbitRightBehavior:SetOrbit(15, 0)
+        cameraOrbitUpBehavior:SetOrbit(0, 15)
+        cameraOrbitDownBehavior:SetOrbit(0, -15)
+        cameraZoomInBehavior:SetZoomFactor(1.0 / 1.25)
+        cameraZoomOutBehavior:SetZoomFactor(1.25)
+
+        InputSet cameraOrbitLeftSet = AddAltModifier(AddShiftModifier(GetLeftArrowKey()))
+        InputSet cameraOrbitRightSet = AddAltModifier(AddShiftModifier(GetRightArrowKey()))
+        InputSet cameraOrbitUpSet = AddAltModifier(AddShiftModifier(GetUpArrowKey()))
+        InputSet cameraOrbitDownSet = AddAltModifier(AddShiftModifier(GetDownArrowKey()))
+        InputSet cameraZoomInSet
+        cameraZoomInSet:SetKeyboardInput(keys:EQUALS)
+        cameraZoomInSet = AddAltModifier(AddShiftModifier(cameraZoomInSet))
+        InputSet cameraZoomOutSet
+        cameraZoomOutSet:SetKeyboardInput(keys:MINUS)
+        cameraZoomOutSet = AddAltModifier(AddShiftModifier(cameraZoomOutSet))
+        InputSet cameraCenterSet
+        cameraCenterSet:SetKeyboardInput(keys:F)
+        cameraCenterSet:AddModifier(cameraCenterSet:ALT)
+        cameraCenterSet:AddModifier(cameraCenterSet:SHIFT)
+
+        table:Add3D(cameraOrbitLeftSet, cameraOrbitLeftBehavior)
+        table:Add3D(cameraOrbitRightSet, cameraOrbitRightBehavior)
+        table:Add3D(cameraOrbitUpSet, cameraOrbitUpBehavior)
+        table:Add3D(cameraOrbitDownSet, cameraOrbitDownBehavior)
+        table:Add3D(cameraZoomInSet, cameraZoomInBehavior)
+        table:Add3D(cameraZoomOutSet, cameraZoomOutBehavior)
+        table:Add3D(cameraCenterSet, cameraCenterOnSelectionBehavior)
+
         // 2D camera set
         cameraItemTable2D:Add(reportLocation, reportLocationBehavior)
 
@@ -1822,6 +1909,15 @@ InputSet shiftF10SetTextBox
         cameraItemTable3D:Add(selectionCancelSet, selectionCancelBehavior)
 
         cameraItemTable3D:Add(focusPropertiesSet, focusPropertiesBehavior)
+
+        // 3D camera orbit controls while the camera item is focused
+        cameraItemTable3D:Add(cameraOrbitLeftSet, cameraOrbitLeftBehavior)
+        cameraItemTable3D:Add(cameraOrbitRightSet, cameraOrbitRightBehavior)
+        cameraItemTable3D:Add(cameraOrbitUpSet, cameraOrbitUpBehavior)
+        cameraItemTable3D:Add(cameraOrbitDownSet, cameraOrbitDownBehavior)
+        cameraItemTable3D:Add(cameraZoomInSet, cameraZoomInBehavior)
+        cameraItemTable3D:Add(cameraZoomOutSet, cameraZoomOutBehavior)
+        cameraItemTable3D:Add(cameraCenterSet, cameraCenterOnSelectionBehavior)
 
 
         // 3D selection table
@@ -2007,6 +2103,15 @@ InputSet shiftF10SetTextBox
         end
 
         selectionTable:Add(resetScaleSet, selectionResetScaleBehavior)
+
+        // 3D camera orbit controls while a 3D item is selected
+        selectionTable:Add(cameraOrbitLeftSet, cameraOrbitLeftBehavior)
+        selectionTable:Add(cameraOrbitRightSet, cameraOrbitRightBehavior)
+        selectionTable:Add(cameraOrbitUpSet, cameraOrbitUpBehavior)
+        selectionTable:Add(cameraOrbitDownSet, cameraOrbitDownBehavior)
+        selectionTable:Add(cameraZoomInSet, cameraZoomInBehavior)
+        selectionTable:Add(cameraZoomOutSet, cameraZoomOutBehavior)
+        selectionTable:Add(cameraCenterSet, cameraCenterOnSelectionBehavior)
 
         // 2D selection
         selectionTable2D:Add(reportLocation, reportLocationBehavior)
