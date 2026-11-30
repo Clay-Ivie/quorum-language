@@ -1636,11 +1636,13 @@ InputSet shiftF10SetTextBox
         table:Add3D(selectionMoveBackward3DStop, selectionStopMovingZBehavior)
 
         /*
-        Holding Shift with any selection movement key moves the selection at twice
+        Holding Alt + Shift with any selection movement key moves the selection at twice
         the normal speed, or two grid cells at a time when snapping to the grid:
-            Shift + arrow keys: fast left, right, forward and backward in 3D
-            Shift + Control + Up/Down (Shift + Command on Mac): fast vertical in 3D
-        Releasing the arrow key stops the movement, through the stop behaviors above.
+            Alt + Shift + arrow keys: fast left, right, forward and backward in 3D
+            Alt + Shift + Control + Up/Down (Alt + Shift + Command on Mac): fast vertical in 3D
+        Releasing the arrow key stops the movement, through the stop behaviors above. Alt is part of
+        this combination (and not just Shift) so it does not collide with the 3D camera orbit controls
+        below, which also use Shift + arrow keys to orbit around the selection.
         */
         SelectionXDirectionBehavior selectionStartMovingLeftFastBehavior
         selectionStartMovingLeftFastBehavior:SetDirection(-2)
@@ -1655,17 +1657,17 @@ InputSet shiftF10SetTextBox
         SelectionZDirectionBehavior selectionStartMovingBackwardFastBehavior
         selectionStartMovingBackwardFastBehavior:SetDirection(-2)
 
-        InputSet selectionMoveLeftFast3DStart = AddShiftModifier(GetLeftArrowKey())
-        InputSet selectionMoveLeftFast3DStop = AddShiftModifier(GetLeftArrowKey())
+        InputSet selectionMoveLeftFast3DStart = AddAltModifier(AddShiftModifier(GetLeftArrowKey()))
+        InputSet selectionMoveLeftFast3DStop = AddAltModifier(AddShiftModifier(GetLeftArrowKey()))
         selectionMoveLeftFast3DStop:SetInputTrigger(selectionMoveLeftFast3DStop:FINISH)
-        InputSet selectionMoveRightFast3DStart = AddShiftModifier(GetRightArrowKey())
-        InputSet selectionMoveRightFast3DStop = AddShiftModifier(GetRightArrowKey())
+        InputSet selectionMoveRightFast3DStart = AddAltModifier(AddShiftModifier(GetRightArrowKey()))
+        InputSet selectionMoveRightFast3DStop = AddAltModifier(AddShiftModifier(GetRightArrowKey()))
         selectionMoveRightFast3DStop:SetInputTrigger(selectionMoveRightFast3DStop:FINISH)
-        InputSet selectionMoveForwardFast3DStart = AddShiftModifier(GetUpArrowKey())
-        InputSet selectionMoveForwardFast3DStop = AddShiftModifier(GetUpArrowKey())
+        InputSet selectionMoveForwardFast3DStart = AddAltModifier(AddShiftModifier(GetUpArrowKey()))
+        InputSet selectionMoveForwardFast3DStop = AddAltModifier(AddShiftModifier(GetUpArrowKey()))
         selectionMoveForwardFast3DStop:SetInputTrigger(selectionMoveForwardFast3DStop:FINISH)
-        InputSet selectionMoveBackwardFast3DStart = AddShiftModifier(GetDownArrowKey())
-        InputSet selectionMoveBackwardFast3DStop = AddShiftModifier(GetDownArrowKey())
+        InputSet selectionMoveBackwardFast3DStart = AddAltModifier(AddShiftModifier(GetDownArrowKey()))
+        InputSet selectionMoveBackwardFast3DStop = AddAltModifier(AddShiftModifier(GetDownArrowKey()))
         selectionMoveBackwardFast3DStop:SetInputTrigger(selectionMoveBackwardFast3DStop:FINISH)
 
         InputSet selectionMoveUpFast3DStart
@@ -1673,15 +1675,15 @@ InputSet shiftF10SetTextBox
         InputSet selectionMoveDownFast3DStart
         InputSet selectionMoveDownFast3DStop
         if ShouldUseMacKeys()
-            selectionMoveUpFast3DStart = AddShiftModifier(AddMetaModifier(GetUpArrowKey()))
-            selectionMoveUpFast3DStop = AddShiftModifier(AddMetaModifier(GetUpArrowKey()))
-            selectionMoveDownFast3DStart = AddShiftModifier(AddMetaModifier(GetDownArrowKey()))
-            selectionMoveDownFast3DStop = AddShiftModifier(AddMetaModifier(GetDownArrowKey()))
+            selectionMoveUpFast3DStart = AddAltModifier(AddShiftModifier(AddMetaModifier(GetUpArrowKey())))
+            selectionMoveUpFast3DStop = AddAltModifier(AddShiftModifier(AddMetaModifier(GetUpArrowKey())))
+            selectionMoveDownFast3DStart = AddAltModifier(AddShiftModifier(AddMetaModifier(GetDownArrowKey())))
+            selectionMoveDownFast3DStop = AddAltModifier(AddShiftModifier(AddMetaModifier(GetDownArrowKey())))
         else
-            selectionMoveUpFast3DStart = AddShiftModifier(AddControlModifier(GetUpArrowKey()))
-            selectionMoveUpFast3DStop = AddShiftModifier(AddControlModifier(GetUpArrowKey()))
-            selectionMoveDownFast3DStart = AddShiftModifier(AddControlModifier(GetDownArrowKey()))
-            selectionMoveDownFast3DStop = AddShiftModifier(AddControlModifier(GetDownArrowKey()))
+            selectionMoveUpFast3DStart = AddAltModifier(AddShiftModifier(AddControlModifier(GetUpArrowKey())))
+            selectionMoveUpFast3DStop = AddAltModifier(AddShiftModifier(AddControlModifier(GetUpArrowKey())))
+            selectionMoveDownFast3DStart = AddAltModifier(AddShiftModifier(AddControlModifier(GetDownArrowKey())))
+            selectionMoveDownFast3DStop = AddAltModifier(AddShiftModifier(AddControlModifier(GetDownArrowKey())))
         end
         selectionMoveUpFast3DStop:SetInputTrigger(selectionMoveUpFast3DStop:FINISH)
         selectionMoveDownFast3DStop:SetInputTrigger(selectionMoveDownFast3DStop:FINISH)
@@ -2176,6 +2178,22 @@ InputSet shiftF10SetTextBox
         selectionTable:Add(cameraZoomInSet, cameraZoomInBehavior)
         selectionTable:Add(cameraZoomOutSet, cameraZoomOutBehavior)
         selectionTable:Add(cameraCenterSet, cameraCenterOnSelectionBehavior)
+
+        // Fast selection movement (Alt + Shift + arrow keys) while a 3D item is selected. These were
+        // previously only registered on the general scene editor table, so holding Alt + Shift here
+        // had no effect on a selected item.
+        selectionTable:Add(selectionMoveLeftFast3DStart, selectionStartMovingLeftFastBehavior)
+        selectionTable:Add(selectionMoveLeftFast3DStop, selectionStopMovingXBehavior)
+        selectionTable:Add(selectionMoveRightFast3DStart, selectionStartMovingRightFastBehavior)
+        selectionTable:Add(selectionMoveRightFast3DStop, selectionStopMovingXBehavior)
+        selectionTable:Add(selectionMoveForwardFast3DStart, selectionStartMovingForwardFastBehavior)
+        selectionTable:Add(selectionMoveForwardFast3DStop, selectionStopMovingZBehavior)
+        selectionTable:Add(selectionMoveBackwardFast3DStart, selectionStartMovingBackwardFastBehavior)
+        selectionTable:Add(selectionMoveBackwardFast3DStop, selectionStopMovingZBehavior)
+        selectionTable:Add(selectionMoveUpFast3DStart, selectionStartMovingUpFastBehavior)
+        selectionTable:Add(selectionMoveUpFast3DStop, selectionStopMovingYBehavior)
+        selectionTable:Add(selectionMoveDownFast3DStart, selectionStartMovingDownFastBehavior)
+        selectionTable:Add(selectionMoveDownFast3DStop, selectionStopMovingYBehavior)
 
         // 2D selection
         selectionTable2D:Add(reportLocation, reportLocationBehavior)
