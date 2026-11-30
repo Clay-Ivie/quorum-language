@@ -214,6 +214,11 @@ class SceneEditor is Control, DefaultSceneManager
 
     // The 3D item grabbed with the mouse, or undefined if the mouse is not dragging an item.
     Item3D mouseDragItem = undefined
+    // The view kept by SaveCameraView and put back by RestoreCameraView.
+    EditorCamera3D savedViewCamera = undefined
+    Vector3 savedViewPosition
+    Vector3 savedViewDirection
+    Vector3 savedViewUp
 
     /*
     When the mouse is pressed on an item that is part of a group selection, the group stays
@@ -1211,6 +1216,34 @@ action Update(number seconds)
     point's x is mirrored first, as qorf MakeAWish does; otherwise clicks, drags, and drops from the
     palette test the mirrored place.
     */
+    /*
+    SaveCameraView and RestoreCameraView keep the 3D editor view where it is across a change of
+    selection or focus. Those point the camera at the new selection (or the cursor), which moves the
+    view; with a mouse that made what was under the pointer jump away. After RestoreCameraView the
+    camera still targets the new selection, so orbiting and Alt+Shift+F use it, but looks the way it
+    did before.
+    */
+    private action SaveCameraView
+        savedViewCamera = GetSelectedEditorCamera3D()
+        if savedViewCamera not= undefined
+            savedViewPosition:Set(savedViewCamera:GetPosition())
+            savedViewDirection:Set(savedViewCamera:GetDirection())
+            savedViewUp:Set(savedViewCamera:GetUp())
+        end
+    end
+
+    private action RestoreCameraView
+        if savedViewCamera = undefined or savedViewCamera not= GetSelectedEditorCamera3D()
+            savedViewCamera = undefined
+            return now
+        end
+        savedViewCamera:SetPosition(savedViewPosition:GetX(), savedViewPosition:GetY(), savedViewPosition:GetZ())
+        savedViewCamera:SetDirection(savedViewDirection:GetX(), savedViewDirection:GetY(), savedViewDirection:GetZ())
+        savedViewCamera:SetUp(savedViewUp:GetX(), savedViewUp:GetY(), savedViewUp:GetZ())
+        savedViewCamera:SynchronizeWithCamera()
+        savedViewCamera = undefined
+    end
+
     action GetEditorPickRay(EditorCamera3D camera, number x, number y) returns Ray
         number mirroredX = 2 * GetGlobalX() + camera:GetWidth() - x
         return camera:GetPickRay(mirroredX, y, GetGlobalX(), GetGlobalY(), camera:GetWidth(), camera:GetHeight())
@@ -1218,6 +1251,11 @@ action Update(number seconds)
 
     action BeginMouseDrag(Item3D item, Ray ray)
         CancelMouseDrag()
+
+        // Selecting the item points the camera at it, which moved the view as soon as the mouse was
+        // pressed, so the item jumped away from the pointer. The camera still targets the item, so
+        // orbiting and centering use it, but the view is kept where it was.
+        SaveCameraView()
 
         SelectionHighlight highlight = GetSelectionHighlight(item)
         if highlight not= undefined and filteredItems:GetSize() > 1
@@ -1228,6 +1266,8 @@ action Update(number seconds)
             items:Add(item)
             SetFilteredItems(items, true)
         end
+
+        RestoreCameraView()
 
         mouseDragItem = item
         AnchorMouseDrag(ray, false)
@@ -3379,7 +3419,11 @@ action Update(number seconds)
     end
 
     action GainedFocus(FocusEvent event)
+        // Clearing the selection points the camera at the cursor. The view is kept still, so
+        // clicking into the editor (such as to start dragging an item) doesn't move it.
+        SaveCameraView()
         SetSelectedItem(undefined)
+        RestoreCameraView()
         UpdateCursorVisibility()
 
         if accessibility not= undefined
