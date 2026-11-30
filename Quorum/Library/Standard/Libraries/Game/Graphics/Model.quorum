@@ -1933,6 +1933,9 @@ based on its index.*/
         LoadSphere(width, height, depth, 25, 16, texture)
     end
 
+    // The pose of each limb of a human figure, used to describe it to screen readers.
+    HashTable<text, text> humanLimbPoses = undefined
+
     /*
     This action will load the Model with a humanoid figure of the given height
     and color. The figure is built from primitive shapes: a sphere for the head,
@@ -1984,8 +1987,16 @@ based on its index.*/
         SetShape(box)
 
         // Record the model type so scenes can save and reload this human.
-                SceneProperties properties
-                modelType = properties:HUMAN
+        SceneProperties properties
+        modelType = properties:HUMAN
+
+        // Describe the figure for screen readers. Keep any name it already has,
+        // such as one from a scene file.
+        if GetName() = undefined or GetName() = "" or GetName() = "Unnamed"
+            SetName("Human")
+        end
+        SetDescription("standing with arms at its sides")
+        humanLimbPoses = undefined
     end
 
     /*
@@ -2041,12 +2052,83 @@ based on its index.*/
             if node:id = limb
                 node:rotation:SetEulerAngles(0, pitch, roll)
                 node:CalculateAllTransforms()
+                UpdateHumanPoseDescription(limb, pitch, roll)
                 return now
             end
             index = index + 1
         end
 
         alert("This Model does not have a " + limb + " to rotate. Was it loaded with LoadHuman?")
+    end
+
+    /*
+    This action updates the accessibility description of a human figure after
+    one of its limbs is rotated, and announces the new pose to screen readers if
+    it changed. A limb rotated less than 45 degrees is described as down, so
+    small movements, such as the swing of a walk, are not announced repeatedly.
+    */
+    private action UpdateHumanPoseDescription(text limb, number pitch, number roll)
+        if humanLimbPoses = undefined
+            HashTable<text, text> poses
+            humanLimbPoses = poses
+        end
+
+        text pose = "down"
+        if roll >= 45 or roll <= -45
+            pose = "raised out to the side"
+        elseif pitch >= 45
+            pose = "raised forward"
+        elseif pitch <= -45
+            pose = "raised back"
+        end
+        humanLimbPoses:Add(limb, pose)
+
+        Array<text> limbs
+        limbs:Add("leftArm")
+        limbs:Add("rightArm")
+        limbs:Add("leftLeg")
+        limbs:Add("rightLeg")
+
+        text poseDescription = ""
+        integer index = 0
+        repeat limbs:GetSize() times
+            text limbName = limbs:Get(index)
+            if humanLimbPoses:HasKey(limbName)
+                text limbPose = humanLimbPoses:GetValue(limbName)
+                if limbPose not= "down"
+                    if poseDescription not= ""
+                        poseDescription = poseDescription + ", "
+                    end
+                    poseDescription = poseDescription + GetHumanLimbLabel(limbName) + " " + limbPose
+                end
+            end
+            index = index + 1
+        end
+
+        if poseDescription = ""
+            poseDescription = "standing with arms at its sides"
+        end
+
+        if poseDescription not= GetDescription()
+            NotifyAnimationChange(poseDescription)
+        end
+    end
+
+    /*
+    This action turns a limb's internal name, such as leftArm, into words a
+    screen reader can say, such as left arm.
+    */
+    private action GetHumanLimbLabel(text limb) returns text
+        if limb = "leftArm"
+            return "left arm"
+        elseif limb = "rightArm"
+            return "right arm"
+        elseif limb = "leftLeg"
+            return "left leg"
+        elseif limb = "rightLeg"
+            return "right leg"
+        end
+        return limb
     end
 
     /*
