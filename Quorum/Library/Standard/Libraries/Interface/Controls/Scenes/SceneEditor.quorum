@@ -186,6 +186,9 @@ class SceneEditor is Control, DefaultSceneManager
     number savedCameraPitch = 0
     number savedCameraRoll = 0
     Vector3 savedCameraPosition
+    // The camera's pivot (its position plus any pan offset from its target) before the perspective
+    // started, so a panned orbit camera can be restored exactly instead of snapping back to dead-center.
+    Vector3 savedCameraPivot
     Item savedFocus = undefined
     CameraItem3D perspectiveCameraItem = undefined
 
@@ -2593,6 +2596,7 @@ action Update(number seconds)
             savedCameraPitch = camera:GetPitch()
             savedCameraRoll = camera:GetRoll()
             savedCameraPosition:Set(camera:GetPosition())
+            savedCameraPivot:Set(camera:GetPivot())
             // Only focus inside the scene editor is put back. From a menu, Escape focuses the editor.
             savedFocus = undefined
             Item focus = manager:GetFocus()
@@ -2765,6 +2769,15 @@ action Update(number seconds)
             camera:SetRotation(savedCameraYaw, savedCameraPitch, savedCameraRoll)
             if savedCameraTarget = undefined
                 camera:SetPosition(savedCameraPosition:GetX(), savedCameraPosition:GetY(), savedCameraPosition:GetZ())
+            else
+                // SetTarget resets any pan offset on the target, since the camera's target object
+                // changed (it was pointed at perspectiveCenter during the perspective). Re-apply the
+                // offset that was saved before the perspective started, so a panned orbit camera is
+                // restored exactly instead of snapping back to dead-center on its target.
+                Vector3 currentPivot = camera:GetPivot()
+                Vector3 pivotDelta
+                pivotDelta:Set(savedCameraPivot:GetX() - currentPivot:GetX(), savedCameraPivot:GetY() - currentPivot:GetY(), savedCameraPivot:GetZ() - currentPivot:GetZ())
+                camera:MovePivot(pivotDelta)
             end
             SyncPerspectiveCameraItem(camera)
         end
