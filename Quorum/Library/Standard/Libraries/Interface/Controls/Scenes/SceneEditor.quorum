@@ -176,10 +176,11 @@ class SceneEditor is Control, DefaultSceneManager
     integer perspectiveZoom = 0
     Item3D savedCameraTarget = undefined
     number savedCameraDistance = 0
-    number savedCameraYaw = 0
-    number savedCameraPitch = 0
-    number savedCameraRoll = 0
+    // The camera's real position and facing are kept, not its yaw and pitch: the orbit camera's yaw
+    // and pitch are only up to date after it orbits, so after a scene loads they don't match the view.
     Vector3 savedCameraPosition
+    Vector3 savedCameraDirection
+    Vector3 savedCameraUp
     Item savedFocus = undefined
     CameraItem3D perspectiveCameraItem = undefined
 
@@ -2985,10 +2986,15 @@ action Update(number seconds)
             // Remember the camera and focus, so Escape can put them back.
             savedCameraTarget = camera:GetTarget()
             savedCameraDistance = camera:GetDistance()
-            savedCameraYaw = camera:GetYaw()
-            savedCameraPitch = camera:GetPitch()
-            savedCameraRoll = camera:GetRoll()
             savedCameraPosition:Set(camera:GetPosition())
+            savedCameraDirection:Set(camera:GetDirection())
+            savedCameraUp:Set(camera:GetUp())
+
+            // Make the camera's yaw match the way it really faces, so the horizon and top-down
+            // perspectives keep facing that way. The camera does not move.
+            if savedCameraTarget = undefined
+                camera:SynchronizeWithCamera()
+            end
             // Only focus inside the scene editor is put back. From a menu, Escape focuses the editor.
             savedFocus = undefined
             Item focus = manager:GetFocus()
@@ -3158,10 +3164,12 @@ action Update(number seconds)
             EditorCamera3D camera = layer3D:GetEditorCamera()
             camera:SetTarget(savedCameraTarget)
             camera:SetDistance(savedCameraDistance)
-            camera:SetRotation(savedCameraYaw, savedCameraPitch, savedCameraRoll)
-            if savedCameraTarget = undefined
-                camera:SetPosition(savedCameraPosition:GetX(), savedCameraPosition:GetY(), savedCameraPosition:GetZ())
-            end
+            camera:SetPosition(savedCameraPosition:GetX(), savedCameraPosition:GetY(), savedCameraPosition:GetZ())
+            camera:SetDirection(savedCameraDirection:GetX(), savedCameraDirection:GetY(), savedCameraDirection:GetZ())
+            camera:SetUp(savedCameraUp:GetX(), savedCameraUp:GetY(), savedCameraUp:GetZ())
+            // Rebuild the orbit state from the restored view. With a target this also keeps any
+            // panning away from it, which SetTarget clears.
+            camera:SynchronizeWithCamera()
             SyncPerspectiveCameraItem(camera)
         end
 
