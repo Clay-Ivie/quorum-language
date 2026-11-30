@@ -19,11 +19,14 @@ class EditorPointLight is EditorModel, PointLight
     boolean modelLoaded = false
 
     /*
-        Changes the color of the PointLight
+        Changes the color of the PointLight. The editor model has no shape
+        loaded (LoadPlaceholderBox loads none), so only the light's color is
+        set, as EditorSpotLight does; setting the model's color too failed,
+        since it has nothing to color, and dropping a point light from the
+        palette crashed.
     */
     action SetColor(Color color)
         parent:PointLight:SetColor(color)
-        parent:Model:SetColor(color)
     end
 
     /*
