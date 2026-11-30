@@ -653,7 +653,8 @@ class ModelBuilderOpenGL
     /*
     This action will create a new ModelBlueprint with a humanoid figure
     built from primitive shapes. The head is a sphere, and the torso, arms,
-    and legs are cylinders. Each body part is placed in its own Node so the
+    and legs are cylinders, and the hands and feet are boxes.
+    Each body part is placed in its own Node so the
     parts can be positioned, and later posed, independently. The figure
     is centered on the origin, like the other primitive shapes. The height
     parameter scales the whole figure, and all parts use the provided
@@ -698,12 +699,27 @@ class ModelBuilderOpenGL
         Matrix4 legOffset
         legOffset:SetToTranslation(0, -legLength / 2, 0)
 
+        // Hands and feet are boxes added to the same node as their arm or leg,
+        // so they move with the limb when it is rotated. They overlap the tip
+        // of the limb, so the figure's overall size stays the same.
+        number handSize = height * 0.08
+        number footWidth = height * 0.08
+        number footHeight = height * 0.04
+        number footDepth = height * 0.14
+        Matrix4 handOffset
+        handOffset:SetToTranslation(0, -armLength + handSize / 2, 0)
+        Matrix4 footOffset
+        footOffset:SetToTranslation(0, -legLength + footHeight / 2, 0)
+
         Node leftArm = AddNode()
         leftArm:id = "leftArm"
         leftArm:translation:Set(-armX, shoulderY, 0)
         MeshBuilder leftArmMesh = AddPart("leftArm", TRIANGLES, mask, material)
         leftArmMesh:SetVertexTransform(armOffset)
         leftArmMesh:BuildCylinder(limbWidth, armLength, limbWidth, divisions)
+        MeshBuilder leftHandMesh = AddPart("leftHand", TRIANGLES, mask, material)
+        leftHandMesh:SetVertexTransform(handOffset)
+        leftHandMesh:BuildBox(handSize, handSize, handSize)
 
         Node rightArm = AddNode()
         rightArm:id = "rightArm"
@@ -711,6 +727,9 @@ class ModelBuilderOpenGL
         MeshBuilder rightArmMesh = AddPart("rightArm", TRIANGLES, mask, material)
         rightArmMesh:SetVertexTransform(armOffset)
         rightArmMesh:BuildCylinder(limbWidth, armLength, limbWidth, divisions)
+        MeshBuilder rightHandMesh = AddPart("rightHand", TRIANGLES, mask, material)
+        rightHandMesh:SetVertexTransform(handOffset)
+        rightHandMesh:BuildBox(handSize, handSize, handSize)
 
         Node leftLeg = AddNode()
         leftLeg:id = "leftLeg"
@@ -718,6 +737,9 @@ class ModelBuilderOpenGL
         MeshBuilder leftLegMesh = AddPart("leftLeg", TRIANGLES, mask, material)
         leftLegMesh:SetVertexTransform(legOffset)
         leftLegMesh:BuildCylinder(limbWidth, legLength, limbWidth, divisions)
+        MeshBuilder leftFootMesh = AddPart("leftFoot", TRIANGLES, mask, material)
+        leftFootMesh:SetVertexTransform(footOffset)
+        leftFootMesh:BuildBox(footWidth, footHeight, footDepth)
 
         Node rightLeg = AddNode()
         rightLeg:id = "rightLeg"
@@ -725,10 +747,13 @@ class ModelBuilderOpenGL
         MeshBuilder rightLegMesh = AddPart("rightLeg", TRIANGLES, mask, material)
         rightLegMesh:SetVertexTransform(legOffset)
         rightLegMesh:BuildCylinder(limbWidth, legLength, limbWidth, divisions)
+        MeshBuilder rightFootMesh = AddPart("rightFoot", TRIANGLES, mask, material)
+        rightFootMesh:SetVertexTransform(footOffset)
+        rightFootMesh:BuildBox(footWidth, footHeight, footDepth)
 
         // The MeshBuilder is reused between parts, so turn the shift off again
         // so it doesn't affect any shape built after this one.
-        rightLegMesh:SetVertexTransformationEnabled(false)
+        rightFootMesh:SetVertexTransformationEnabled(false)
 
         return End()
     end

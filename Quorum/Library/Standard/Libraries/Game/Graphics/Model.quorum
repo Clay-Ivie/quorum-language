@@ -1936,7 +1936,8 @@ based on its index.*/
     /*
     This action will load the Model with a humanoid figure of the given height
     and color. The figure is built from primitive shapes: a sphere for the head,
-    and cylinders for the torso, arms, and legs. Each body part is its own node,
+    and cylinders for the torso, arms, and legs, and boxes for the hands and feet.
+    Each body part is its own node,
     so parts can be positioned independently. Like the other primitive shapes,
     the figure is centered on the origin. This action is currently only
     supported when the game is using OpenGL.
