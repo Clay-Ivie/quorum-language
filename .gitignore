@@ -61,6 +61,7 @@
 /Natives/Deploy/
 Plugins/QuorumPlugins/.gradle/
 Plugins/QuorumPlugins/build/
+Plugins/QuorumPlugins/bin/
 hs_err_pid*
 !gradle-wrapper.jar
 Plugins/QuorumPlugins/.idea/workspace.xml

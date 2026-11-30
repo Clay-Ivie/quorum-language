@@ -405,9 +405,13 @@ class EditorLayer3D is Layer3D, EditorLayer
         end
         painter:End()
 
-        // Put the editor camera and viewport back, so picking and the next frame use them.
+        // Put the editor camera and viewport back, so picking and the next frame use them. SetViewport
+        // only updates this layer's own bookkeeping, so the real OpenGL viewport also needs to be
+        // restored here -- otherwise anything drawn later in the frame stays clipped to the small
+        // preview box until the next full redraw resets it.
         SetCamera(editorCamera)
         SetViewport(viewX, viewY, viewWidth, viewHeight)
+        openGL:SetViewport(viewX, viewY, viewWidth, viewHeight)
     end
 
     /*
