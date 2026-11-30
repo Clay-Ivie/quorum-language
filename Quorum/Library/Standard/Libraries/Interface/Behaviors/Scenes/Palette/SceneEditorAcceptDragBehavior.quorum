@@ -68,10 +68,7 @@ action Run(BehaviorEvent event)
                 // the preview stays where it is instead of jumping to the origin.
                 boolean hit = false
                 //Ray pickRay = camera:GetPickRay(dropEvent:GetX(),dropEvent:GetY())
-                // GetPickRay mirrors x across the view, so the pointer's x is
-                // mirrored first, or the item lands on the mirrored side.
-                number mirroredX = 2 * editor:GetGlobalX() + camera:GetWidth() - dropEvent:GetX()
-                Ray pickRay = camera:GetPickRay(mirroredX, dropEvent:GetY(), editor:GetGlobalX(), editor:GetGlobalY(), camera:GetWidth(), camera:GetHeight())
+                Ray pickRay = editor:GetEditorPickRay(camera, dropEvent:GetX(), dropEvent:GetY())
 if pickRay:GetDirection():GetY() not= 0
                     number t = (planeY - pickRay:GetOrigin():GetY()) / pickRay:GetDirection():GetY()
                     if t >= 0

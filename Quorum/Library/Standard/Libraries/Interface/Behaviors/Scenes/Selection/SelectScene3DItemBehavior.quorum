@@ -54,7 +54,7 @@ class SelectScene3DItemBehavior is Behavior
         EditorCamera3D camera = layer:GetEditorCamera()
         
         //Ray ray = camera:GetPickRay(mouse:GetX() - editor:GetGlobalX(), camera:GetHeight() - mouse:GetY() - editor:GetGlobalY())
-        Ray ray = camera:GetPickRay(mouse:GetX(), mouse:GetY(), editor:GetGlobalX(), editor:GetGlobalY(), camera:GetWidth(), camera:GetHeight())
+        Ray ray = editor:GetEditorPickRay(camera, mouse:GetX(), mouse:GetY())
         
         
         Vector3 origin = ray:GetOrigin()

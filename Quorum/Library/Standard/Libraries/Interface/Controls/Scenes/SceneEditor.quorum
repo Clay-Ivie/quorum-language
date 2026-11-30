@@ -1205,6 +1205,17 @@ action Update(number seconds)
     The drag starts along the ground. If Alt is held while dragging, ContinueMouseDrag anchors it
     again for moving up and down.
     */
+    /*
+    This action returns the ray from the editor camera through the given point on the screen, used
+    to find and drag 3D items with the mouse. Camera:GetPickRay mirrors x across the view, so the
+    point's x is mirrored first, as qorf MakeAWish does; otherwise clicks, drags, and drops from the
+    palette test the mirrored place.
+    */
+    action GetEditorPickRay(EditorCamera3D camera, number x, number y) returns Ray
+        number mirroredX = 2 * GetGlobalX() + camera:GetWidth() - x
+        return camera:GetPickRay(mirroredX, y, GetGlobalX(), GetGlobalY(), camera:GetWidth(), camera:GetHeight())
+    end
+
     action BeginMouseDrag(Item3D item, Ray ray)
         CancelMouseDrag()
 
@@ -1241,7 +1252,7 @@ action Update(number seconds)
 
         EditorLayer3D layer = cast(EditorLayer3D, GetSelectedLayer())
         EditorCamera3D camera = layer:GetEditorCamera()
-        Ray ray = camera:GetPickRay(mouse:GetX(), mouse:GetY(), GetGlobalX(), GetGlobalY(), camera:GetWidth(), camera:GetHeight())
+        Ray ray = GetEditorPickRay(camera, mouse:GetX(), mouse:GetY())
 
         // When Alt is pressed or released during a drag, start measuring from the mouse again so nothing jumps.
         if mouseDragAnchored = false or vertical not= mouseDragVertical
