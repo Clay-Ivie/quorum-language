@@ -11,6 +11,8 @@ use Libraries.Game.Layer2D
 use Libraries.Game.GameStateManager
 use Libraries.Game.Scenes.SceneProperties
 use Libraries.Game.Graphics.Texture
+use Libraries.Game.Graphics.PixelMap
+use Libraries.Game.Graphics.Format
 use Libraries.Interface.Controls.Scenes.Blueprints.ItemBlueprint
 use Libraries.Interface.Controls.Scenes.Blueprints.Audio3DBlueprint
 use Libraries.Interface.Controls.Scenes.Blueprints.Custom3DPrimitiveBlueprint
@@ -71,6 +73,7 @@ class ScenePalette is Tree
     text cubeThumbnailLocation = ""
     text sphereThumbnailLocation = ""
     text cylinderThumbnailLocation = ""
+    text humanThumbnailLocation = ""
     text pointLightThumbnailLocation = ""
     text audio3DThumbnailLocation = ""
     text customModelThumbnailLocation = ""
@@ -136,6 +139,13 @@ class ScenePalette is Tree
     */
     action SetDefaultCylinderThumbnail(text file)
         me:cylinderThumbnailLocation = file
+    end
+
+    /*
+        Sets the icon for the ScenePaletteItem for the human item
+    */
+    action SetDefaultHumanThumbnail(text file)
+        me:humanThumbnailLocation = file
     end
 
     /*
@@ -210,6 +220,55 @@ class ScenePalette is Tree
     */
     action SetAudio3DTexture(Texture texture)
         audio3DTexture = texture
+    end
+
+    /*
+        Draws a small human figure to use as the Human item's palette icon when
+        no thumbnail image has been set. Each part is light on its left side and
+        darker on its right, to match the lighting of the other thumbnails.
+    */
+    private action CreateHumanIcon returns Drawable
+        Format format
+        format:SetValue(format:RGBA8888)
+        PixelMap map
+        map:CreatePixelMap(80, 80, format)
+
+        Color clear
+        clear:SetColor(0, 0, 0, 0)
+        map:Fill(clear)
+
+        Color light
+        light:SetColor(0.7, 0.7, 0.7, 1)
+        Color dark
+        dark:SetColor(0.35, 0.35, 0.35, 1)
+
+        DrawHumanIconPart(map, 29, 50, 10, 22, light, dark)
+        DrawHumanIconPart(map, 41, 50, 10, 22, light, dark)
+        DrawHumanIconPart(map, 27, 71, 13, 6, light, dark)
+        DrawHumanIconPart(map, 40, 71, 13, 6, light, dark)
+        DrawHumanIconPart(map, 17, 27, 10, 23, light, dark)
+        DrawHumanIconPart(map, 53, 27, 10, 23, light, dark)
+        DrawHumanIconPart(map, 16, 48, 12, 7, light, dark)
+        DrawHumanIconPart(map, 52, 48, 12, 7, light, dark)
+        DrawHumanIconPart(map, 28, 25, 24, 26, light, dark)
+        map:FillCircle(40, 14, 11, dark)
+        map:FillCircle(38, 12, 9, light)
+
+        Texture texture
+        texture:LoadFromPixelMap(map)
+        Drawable icon
+        icon:Load(texture)
+        return icon
+    end
+
+    /*
+        Draws one rectangular part of the human icon, light on the left 60 percent
+        and darker on the rest.
+    */
+    private action DrawHumanIconPart(PixelMap map, integer x, integer y, integer width, integer height, Color light, Color dark)
+        integer lightWidth = cast(integer, width * 0.6)
+        map:FillRectangle(x, y, lightWidth, height, light)
+        map:FillRectangle(x + lightWidth, y, width - lightWidth, height, dark)
     end
 
     /*
@@ -290,7 +349,13 @@ class ScenePalette is Tree
             human:SetRotation(0, 0, 0)
             human:SetColor(0.2, 0.4, 0.85, 1)
             human:SetModelType(properties:HUMAN)
-            human:SetPaletteIcon(LoadDefaultIcon())
+            if humanThumbnailLocation not= ""
+                Drawable thumbnail
+                thumbnail:Load(humanThumbnailLocation)
+                human:SetPaletteIcon(thumbnail)
+            else
+                human:SetPaletteIcon(CreateHumanIcon())
+            end
             primitives3D:Add(human)
 
             PointLightBlueprint pointLight
