@@ -124,6 +124,10 @@ class SceneEditor is Control, DefaultSceneManager
     Control cameraCoordinatesPanel
     Layer2D coordinatesLayer
 
+    // controls for coordinates toggle
+    boolean showingCameraCoordinates = true
+    boolean layersShown = false
+
     // The rotational speed measured in degrees,
     // and the directional speed, measured in 3D world units.
     public constant number CAMERA_ROTATIONAL_SPEED_3D = 15
@@ -4099,6 +4103,8 @@ action Update(number seconds)
         Game overlayGame = manager:GetGame()
         overlayGame:RemoveLayer(coordinatesLayer)
 
+        layersShown = false
+
         HideDialogs()
     end
 
@@ -4112,11 +4118,36 @@ action Update(number seconds)
             counter = counter + 1
         end
 
-        Game overlayGame = manager:GetGame()
-        overlayGame:AddLayer(coordinatesLayer)
+        layersShown = true
+        if showingCameraCoordinates
+            Game overlayGame = manager:GetGame()
+            overlayGame:AddLayer(coordinatesLayer)
+        end
         UpdateCoordinatesPosition()
 
         HideDialogs()
+    end
+
+    action IsShowingCameraCoordinates returns boolean
+        return showingCameraCoordinates
+    end
+
+    action SetIsShowingCameraCoordinates(boolean showing)
+        if showing = showingCameraCoordinates
+            return now
+        end
+
+        showingCameraCoordinates = showing
+
+        if layersShown
+            Game overlayGame = manager:GetGame()
+            if showing
+                overlayGame:AddLayer(coordinatesLayer)
+                UpdateCoordinatesPosition()
+            else
+                overlayGame:RemoveLayer(coordinatesLayer)
+            end
+        end
     end
 
     action UpdateCoordinatesPosition
